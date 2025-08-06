@@ -1,0 +1,57 @@
+# Last update: 2025/03/26 
+# 総説6節の数値例で使用したデータ 
+
+library(MASS) 
+
+datagen <- function(seed, trt_eff, beta){ 
+  set.seed(seed=seed) 
+  ########### 
+  # RCT data 
+  ########### 
+  # Covariates in RCT 
+  X.RCT <- mvrnorm(n=400, mu=rep(1,6), Sigma=diag(6)) 
+  # Treatment indicator in RCT 
+  trt.ind = rep(0,400) 
+  trt.ind[order(runif(400))[1:300]] = 1 
+  # Outcome variable 
+  eta.RCT <- as.numeric(X.RCT %*% beta) + trt.ind * trt_eff 
+  p.RCT <- 1/(1+exp(-eta.RCT)) 
+  Y.RCT <- rbinom(400, 1, p.RCT) 
+  # dataset for RCT 
+  data.RCT <- as.data.frame(cbind(X.RCT, trt.ind, Y.RCT)) 
+  colnames(data.RCT) <- c("L1","L2","L3","L4","L5","L6","A","Y") 
+  ########### 
+  # EX data 
+  M.EX <- matrix(ncol = 8, nrow = 1000) 
+  for(j in 1:1000){ 
+    # Covariates in External data 
+    mu0 <- mvrnorm(n=1, mu=c(2,2,2), Sigma=(0.25^2)*diag(3)) 
+    mu.EX <- c(1,1,1,mu0) 
+    X.EX <- mvrnorm(n=1, mu=mu.EX, Sigma=(1.5^2)*diag(6)) 
+    # Treatment indicator 
+    T.EX <- 0 
+    # Outcome variable 
+    eta.EX <- as.numeric(X.EX %*% beta) 
+    p.EX <- 1/(1+exp(-eta.EX)) 
+    Y.EX <- rbinom(1, 1, p.EX) 
+    D.EX <- c(X.EX, T.EX, Y.EX) 
+    M.EX[j,] <- D.EX 
+  } 
+  data.EX <- as.data.frame(M.EX) 
+  colnames(data.EX) <- c("L1","L2","L3","L4","L5","L6","A","Y") 
+  # RCT indicator(1 in RCT, 0 in EX) 
+  data.EX$S <- rep(0,1000) 
+  data.RCT$S <- rep(1,400) 
+  # Group indicator(0:HC, 1:CC, 2:AT) 
+  data.RCT$G <- trt.ind+1 
+  data.EX$G <- rep(0,1000) 
+  # CC indicator 
+  data.RCT$G1 <- ifelse(data.RCT$G==1,1,0) 
+  data.EX$G1 <- rep(0,1000) 
+  data.all <- as.data.frame(rbind(data.RCT, data.EX)) 
+  return(data.all) 
+} 
+data <- datagen(seed=12, trt_eff=0.5, beta <- c(log(1.1),log(1.25),-log(1.25), 
+                                                -log(1.75),log(1.75),-log(2))) 
+head(data) 
+ATE <- mean(subset(data, A==1)$Y) - mean(subset(data, A==0&S==1)$Y);ATE;
